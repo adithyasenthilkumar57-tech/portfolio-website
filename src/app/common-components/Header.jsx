@@ -3,11 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 
 const NAV_LINKS = [
-  { label: "Home",     href: "#hero" },
-  { label: "About",    href: "#about" },
-  { label: "Projects", href: "#projects" },
-  { label: "Skills",   href: "#skills" },
-  { label: "Contact",  href: "#contact" },
+  { label: "Home",    href: "#hero" },
+  { label: "About",   href: "#about" },
+  { label: "Skills",  href: "#skills" },
+  { label: "Contact", href: "#contact" },
 ];
 
 export default function Header() {
