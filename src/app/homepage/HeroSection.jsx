@@ -527,7 +527,7 @@ export default function HeroSection() {
                 <span className="stat-label">Years Exp.</span>
               </div>
               <div className="stat-item">
-                <span className="stat-num">20+</span>
+                <span className="stat-num">27+</span>
                 <span className="stat-label">Projects</span>
               </div>
               <div className="stat-item">
