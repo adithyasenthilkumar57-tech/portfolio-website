@@ -1,502 +1,255 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion, useInView } from "framer-motion";
+import { Cpu, Code2, Sparkles, Terminal, Award } from "lucide-react";
 
-/* ── Reusable scroll-reveal hook ── */
-function useInView(threshold = 0.1) {
+// ── REUSABLE ANIMATED COUNTER ──
+function AnimatedCounter({ value, duration = 2 }) {
   const ref = useRef(null);
-  const [inView, setInView] = useState(false);
+  const isInView = useInView(ref, { once: true, margin: "-100px" });
+  const [count, setCount] = useState(0);
+
   useEffect(() => {
-    const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) { setInView(true); obs.disconnect(); } },
-      { threshold }
-    );
-    if (ref.current) obs.observe(ref.current);
-    return () => obs.disconnect();
-  }, [threshold]);
-  return [ref, inView];
-}
+    if (!isInView) return;
+    const target = parseInt(value, 10);
+    if (isNaN(target)) return;
 
-const TECH_CARDS = [
-  { name: "HTML",       color: "#e34c26", bg: "#fff4f0", icon: "🟠", level: "Comfortable" },
-  { name: "CSS",        color: "#264de4", bg: "#f0f2ff", icon: "🔵", level: "Comfortable" },
-  { name: "JavaScript", color: "#f7df1e", bg: "#fffef0", icon: "🟡", level: "Learning"    },
-  { name: "React",      color: "#61dafb", bg: "#f0fbff", icon: "⚛️",  level: "Exploring"   },
-  { name: "Next.js",    color: "#1a1a1a", bg: "#f5f5f5", icon: "▲",  level: "Just started" },
-  { name: "Git",        color: "#f05032", bg: "#fff2f0", icon: "🔀", level: "Basics"       },
-];
+    let start = 0;
+    const end = target;
+    const totalFrames = 60 * duration;
+    let frame = 0;
 
-export default function AboutSection() {
-  const [sectionRef, inView] = useInView(0.08);
+    const counter = setInterval(() => {
+      frame++;
+      const progress = frame / totalFrames;
+      const easeOut = 1 - Math.pow(1 - progress, 3);
+      const currentCount = Math.round(easeOut * end);
+      
+      setCount(currentCount);
+
+      if (frame >= totalFrames) {
+        clearInterval(counter);
+        setCount(end);
+      }
+    }, 1000 / 60);
+
+    return () => clearInterval(counter);
+  }, [isInView, value, duration]);
+
+  const suffix = value.replace(/[0-9]/g, "");
 
   return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    <span ref={ref} className="font-serif text-3xl sm:text-4xl font-black text-text-p">
+      {count}
+      {suffix}
+    </span>
+  );
+}
 
-        /* ────────────────────────────────────────
-           SECTION SHELL — cloud bg
-        ──────────────────────────────────────── */
-        .about-section {
-          position: relative;
-          min-height: 100vh;
-          padding: 120px 60px 100px;
-          font-family: 'Inter', sans-serif;
-          overflow: hidden;
+// ── ABOUT DYNAMIC CARDS ──
+const CORE_CARDS = [
+  {
+    title: "AI & Machine Learning",
+    desc: "Training regression models, exploring deep neural networks, and developing smart agent engines.",
+    icon: Cpu,
+    color: "from-violet-500/20 to-purple-500/10",
+    borderColor: "rgba(139, 92, 246, 0.2)",
+    iconColor: "text-violet-400 animate-pulse",
+    glow: "rgba(139, 92, 246, 0.4)"
+  },
+  {
+    title: "Web Development",
+    desc: "Structuring clean HTML frameworks, styling sleek UI layouts, and building responsive React frameworks.",
+    icon: Code2,
+    color: "from-cyan-500/20 to-blue-500/10",
+    borderColor: "rgba(6, 182, 212, 0.2)",
+    iconColor: "text-cyan-400",
+    glow: "rgba(6, 182, 212, 0.4)"
+  },
+  {
+    title: "Creative Design",
+    desc: "Crafting wireframes in Figma, producing visual templates in Canva, and styling premium cinematic flows.",
+    icon: Sparkles,
+    color: "from-emerald-500/20 to-teal-500/10",
+    borderColor: "rgba(16, 185, 129, 0.2)",
+    iconColor: "text-emerald-400",
+    glow: "rgba(16, 185, 129, 0.4)"
+  }
+];
 
-          /* Cloud background */
-          background-image: url('/cloud-bg.png');
-          background-size: cover;
-          background-position: center top;
-          background-repeat: no-repeat;
-        }
+function InteractiveCard({ card, index }) {
+  const cardRef = useRef(null);
+  const [tiltStyle, setTiltStyle] = useState({});
+  const [glarePos, setGlarePos] = useState({ x: 50, y: 50 });
+  const [hovered, setHovered] = useState(false);
 
-        /* Soft white overlay so text stays readable */
-        .about-section::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: rgba(245, 244, 240, 0.72);
-          backdrop-filter: blur(2px);
-          -webkit-backdrop-filter: blur(2px);
-          z-index: 0;
-        }
+  const Icon = card.icon;
 
-        /* Transition gradient from hero at top */
-        .about-section::after {
-          content: '';
-          position: absolute;
-          top: 0; left: 0; right: 0;
-          height: 120px;
-          background: linear-gradient(to bottom, #f5f4f0 0%, transparent 100%);
-          z-index: 1;
-          pointer-events: none;
-        }
+  const handleMouseMove = (e) => {
+    if (!cardRef.current) return;
+    const box = cardRef.current.getBoundingClientRect();
+    const x = e.clientX - box.left - box.width / 2;
+    const y = e.clientY - box.top - box.height / 2;
 
-        .about-z {
-          position: relative;
-          z-index: 2;
-          max-width: 1200px;
-          margin: 0 auto;
-        }
+    const maxRotation = 12;
+    const rotateX = -(y / (box.height / 2)) * maxRotation;
+    const rotateY = (x / (box.width / 2)) * maxRotation;
 
-        /* ────────────────────────────────────────
-           TOP LABEL + HEADING (scroll-reveal)
-        ──────────────────────────────────────── */
-        .about-top {
-          text-align: center;
-          margin-bottom: 80px;
-          opacity: 0;
-          transform: translateY(36px);
-          transition: opacity 0.9s cubic-bezier(0.22,1,0.36,1),
-                      transform 0.9s cubic-bezier(0.22,1,0.36,1);
-        }
-        .about-top.visible {
-          opacity: 1;
-          transform: translateY(0);
-        }
+    setTiltStyle({
+      transform: `perspective(600px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`,
+      transition: "transform 0.08s ease-out",
+    });
 
-        .about-eyebrow {
-          display: inline-flex;
-          align-items: center;
-          gap: 10px;
-          font-size: 11px;
-          font-weight: 600;
-          letter-spacing: 2.5px;
-          text-transform: uppercase;
-          color: #888;
-          margin-bottom: 20px;
-        }
-        .about-eyebrow span {
-          display: inline-block;
-          width: 28px;
-          height: 1.5px;
-          background: #aaa;
-        }
+    setGlarePos({
+      x: ((e.clientX - box.left) / box.width) * 100,
+      y: ((e.clientY - box.top) / box.height) * 100,
+    });
+  };
 
-        .about-h2 {
-          font-family: 'Playfair Display', serif;
-          font-size: clamp(38px, 5vw, 62px);
-          font-weight: 900;
-          color: #1a1a1a;
-          line-height: 1.1;
-          letter-spacing: -2px;
-          margin-bottom: 20px;
-        }
-        .about-h2 em {
-          font-style: italic;
-          color: #888;
-        }
+  const handleMouseLeave = () => {
+    setHovered(false);
+    setTiltStyle({
+      transform: "perspective(600px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)",
+      transition: "transform 0.5s ease",
+    });
+  };
 
-        .about-subtext {
-          font-size: 15px;
-          color: #666;
-          line-height: 1.85;
-          max-width: 580px;
-          margin: 0 auto;
-        }
+  return (
+    <motion.div
+      ref={cardRef}
+      initial={{ opacity: 0, y: 35, scale: 0.95 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, margin: "-50px" }}
+      transition={{ duration: 0.6, delay: index * 0.1, type: "spring", stiffness: 100 }}
+      onMouseMove={handleMouseMove}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={handleMouseLeave}
+      style={tiltStyle}
+      className="glass-panel p-6 rounded-[2.5rem] border border-white/5 relative overflow-hidden flex flex-col justify-between h-[240px] shadow-xl hover:border-white/10 group cursor-default select-none"
+    >
+      {/* Interactive Glare Reflect */}
+      <div
+        className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none mix-blend-screen"
+        style={{
+          background: `radial-gradient(circle at ${glarePos.x}% ${glarePos.y}%, ${card.glow} 0%, transparent 65%)`,
+        }}
+      />
 
-        /* ────────────────────────────────────────
-           MAIN GRID — left bio | right cards
-        ──────────────────────────────────────── */
-        .about-grid {
-          display: grid;
-          grid-template-columns: 1.1fr 1fr;
-          gap: 70px;
-          align-items: start;
-        }
+      <div
+        className="w-12 h-12 rounded-2xl flex items-center justify-center border relative overflow-hidden transition-transform"
+        style={{
+          backgroundImage: `linear-gradient(135deg, ${card.color.split(" ")[0].replace("/20", ", 0.15)")}, ${card.color.split(" ")[1].replace("/10", ", 0.05)")})`,
+          borderColor: card.borderColor,
+        }}
+      >
+        <Icon className={`${card.iconColor} w-5 h-5 group-hover:rotate-12 transition-transform`} />
+      </div>
 
-        /* ── LEFT: glass bio card ── */
-        .bio-card {
-          background: rgba(255,255,255,0.72);
-          border: 1.5px solid rgba(255,255,255,0.9);
-          border-radius: 24px;
-          padding: 44px 40px;
-          box-shadow:
-            0 4px 24px rgba(0,0,0,0.06),
-            0 1px 0 rgba(255,255,255,0.8) inset;
-          backdrop-filter: blur(16px);
-          -webkit-backdrop-filter: blur(16px);
+      <div className="flex flex-col gap-2 mt-4">
+        <h3 className="font-serif text-lg font-bold text-text-p tracking-tight group-hover:text-cyan-400 transition-colors">
+          {card.title}
+        </h3>
+        <p className="text-text-s text-xs leading-relaxed line-clamp-3">
+          {card.desc}
+        </p>
+      </div>
 
-          opacity: 0;
-          transform: translateX(-40px);
-          transition: opacity 1s cubic-bezier(0.22,1,0.36,1) 0.15s,
-                      transform 1s cubic-bezier(0.22,1,0.36,1) 0.15s;
-        }
-        .bio-card.visible {
-          opacity: 1;
-          transform: translateX(0);
-        }
+      {/* Decorative accent dot */}
+      <div className="w-1.5 h-1.5 rounded-full bg-white/10 group-hover:bg-cyan-400 self-end transition-colors" />
+    </motion.div>
+  );
+}
 
-        .bio-card-label {
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 2.5px;
-          text-transform: uppercase;
-          color: #aaa;
-          margin-bottom: 16px;
-        }
+export default function AboutSection() {
+  const containerRef = useRef(null);
+  const isInView = useInView(containerRef, { once: false, amount: 0.15 });
 
-        .bio-card h3 {
-          font-family: 'Playfair Display', serif;
-          font-size: clamp(22px, 2.5vw, 30px);
-          font-weight: 900;
-          color: #1a1a1a;
-          line-height: 1.25;
-          letter-spacing: -0.5px;
-          margin-bottom: 18px;
-        }
+  return (
+    <section
+      id="about"
+      ref={containerRef}
+      className="relative min-height-screen py-24 md:py-32 overflow-hidden bg-sec-bg-2"
+    >
+      <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.005)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.005)_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
 
-        .bio-card p {
-          font-size: 14px;
-          color: #666;
-          line-height: 1.9;
-          margin-bottom: 28px;
-        }
+      <div className="max-w-6xl mx-auto px-6 md:px-12 relative z-10">
+        
+        {/* Header Block */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start mb-20">
+          
+          <div className="lg:col-span-7 flex flex-col items-start text-left">
+            <motion.div
+              initial={{ opacity: 0, x: -20 }}
+              animate={isInView ? { opacity: 1, x: 0 } : {}}
+              className="flex items-center gap-2 text-cyan-400 text-[10px] uppercase font-bold tracking-[0.2em] mb-4"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+              01 . Persona &amp; Intent
+            </motion.div>
+            
+            <motion.h2
+              initial={{ opacity: 0, y: 20 }}
+              animate={isInView ? { opacity: 1, y: 0 } : {}}
+              transition={{ duration: 0.6 }}
+              className="font-serif text-4xl sm:text-5xl font-black text-text-p leading-tight mb-6"
+            >
+              Who I Am.
+            </motion.h2>
+            
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={isInView ? { opacity: 1 } : {}}
+              transition={{ duration: 0.8, delay: 0.2 }}
+              className="text-text-s text-sm md:text-base leading-relaxed mb-6"
+            >
+              I am a passionate Artificial Intelligence and Machine Learning student focused on creating innovative digital solutions. I enjoy building modern websites, exploring AI technologies, designing interactive experiences, and learning emerging technologies.
+            </motion.p>
 
-        /* Status */
-        .bio-status {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 12px;
-          font-weight: 600;
-          color: #333;
-          background: rgba(255,255,255,0.9);
-          border: 1.5px solid #e0e0e0;
-          padding: 8px 16px;
-          border-radius: 100px;
-        }
-        .status-ping {
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          background: #22c55e;
-          box-shadow: 0 0 0 3px rgba(34,197,94,0.25);
-          animation: ping 2s ease-in-out infinite;
-          flex-shrink: 0;
-        }
-        @keyframes ping {
-          0%,100% { box-shadow: 0 0 0 3px rgba(34,197,94,0.25); }
-          50%      { box-shadow: 0 0 0 7px rgba(34,197,94,0.08); }
-        }
-
-        /* Code snippet block */
-        .code-block {
-          margin-top: 28px;
-          background: #1a1a1a;
-          border-radius: 12px;
-          overflow: hidden;
-        }
-        .code-topbar {
-          background: #2a2a2a;
-          padding: 10px 16px;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-        .c-dot { width:10px; height:10px; border-radius:50%; }
-        .c-dot:nth-child(1){background:#ff5f57;}
-        .c-dot:nth-child(2){background:#febc2e;}
-        .c-dot:nth-child(3){background:#28c840;}
-        .code-topbar span:last-child {
-          margin-left: auto;
-          font-family: 'JetBrains Mono', monospace;
-          font-size: 10px;
-          color: #555;
-        }
-        .code-body {
-          padding: 20px 22px;
-          font-family: 'JetBrains Mono', monospace;
-          font-size: 12.5px;
-          line-height: 1.85;
-        }
-        .code-line { display: block; }
-        .c-keyword { color: #c792ea; }
-        .c-var     { color: #82aaff; }
-        .c-str     { color: #c3e88d; }
-        .c-num     { color: #f78c6c; }
-        .c-comment { color: #546e7a; }
-        .c-fn      { color: #82aaff; }
-        .c-brk     { color: #89ddff; }
-
-        /* ── RIGHT: tech stack cards grid ── */
-        .tech-right {
-          opacity: 0;
-          transform: translateX(40px);
-          transition: opacity 1s cubic-bezier(0.22,1,0.36,1) 0.3s,
-                      transform 1s cubic-bezier(0.22,1,0.36,1) 0.3s;
-        }
-        .tech-right.visible {
-          opacity: 1;
-          transform: translateX(0);
-        }
-
-        .tech-right-label {
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 2.5px;
-          text-transform: uppercase;
-          color: #aaa;
-          margin-bottom: 20px;
-        }
-
-        .tech-cards-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 14px;
-        }
-
-        .tech-card {
-          background: rgba(255,255,255,0.78);
-          border: 1.5px solid rgba(255,255,255,0.95);
-          border-radius: 16px;
-          padding: 22px 20px;
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
-          box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-          transition: transform 0.3s cubic-bezier(0.22,1,0.36,1),
-                      box-shadow 0.3s ease,
-                      border-color 0.3s ease;
-          cursor: default;
-
-          /* staggered reveal */
-          opacity: 0;
-          transform: translateY(24px) scale(0.96);
-        }
-        .tech-card.visible {
-          opacity: 1;
-          transform: translateY(0) scale(1);
-        }
-        .tech-card:nth-child(1){ transition-delay: 0.35s; }
-        .tech-card:nth-child(2){ transition-delay: 0.45s; }
-        .tech-card:nth-child(3){ transition-delay: 0.55s; }
-        .tech-card:nth-child(4){ transition-delay: 0.65s; }
-        .tech-card:nth-child(5){ transition-delay: 0.75s; }
-        .tech-card:nth-child(6){ transition-delay: 0.85s; }
-
-        .tech-card:hover {
-          transform: translateY(-5px) scale(1.02);
-          box-shadow: 0 12px 40px rgba(0,0,0,0.12);
-          border-color: rgba(255,255,255,1);
-        }
-
-        .tc-icon {
-          font-size: 26px;
-          margin-bottom: 10px;
-          display: block;
-          line-height: 1;
-        }
-        .tc-name {
-          font-size: 14px;
-          font-weight: 700;
-          color: #1a1a1a;
-          margin-bottom: 4px;
-        }
-        .tc-level {
-          font-size: 11px;
-          font-weight: 500;
-          color: #aaa;
-          letter-spacing: 0.3px;
-        }
-        .tc-bar {
-          margin-top: 12px;
-          height: 3px;
-          border-radius: 2px;
-          background: #ebebeb;
-          overflow: hidden;
-        }
-        .tc-fill {
-          height: 100%;
-          border-radius: 2px;
-          transition: width 1.2s cubic-bezier(0.4,0,0.2,1) 0.6s;
-        }
-
-        /* ────────────────────────────────────────
-           BOTTOM QUOTE STRIP
-        ──────────────────────────────────────── */
-        .about-quote-strip {
-          margin-top: 70px;
-          text-align: center;
-          opacity: 0;
-          transform: translateY(24px);
-          transition: opacity 0.9s ease 0.5s, transform 0.9s ease 0.5s;
-        }
-        .about-quote-strip.visible {
-          opacity: 1;
-          transform: translateY(0);
-        }
-        .quote-line {
-          width: 40px;
-          height: 1px;
-          background: #ccc;
-          margin: 0 auto 18px;
-        }
-        .quote-text {
-          font-family: 'Playfair Display', serif;
-          font-size: clamp(16px, 2vw, 20px);
-          font-style: italic;
-          color: #888;
-          font-weight: 700;
-          letter-spacing: -0.3px;
-        }
-
-        /* ────────────────────────────────────────
-           RESPONSIVE
-        ──────────────────────────────────────── */
-        @media (max-width: 900px) {
-          .about-section { padding: 90px 28px 80px; }
-          .about-grid    { grid-template-columns: 1fr; gap: 40px; }
-        }
-        @media (max-width: 480px) {
-          .tech-cards-grid { grid-template-columns: 1fr 1fr; }
-          .bio-card { padding: 32px 24px; }
-        }
-      `}</style>
-
-      <section className="about-section" id="about" ref={sectionRef}>
-        <div className="about-z">
-
-          {/* ── TOP HEADING ── */}
-          <div className={`about-top ${inView ? "visible" : ""}`}>
-            <div className="about-eyebrow">
-              <span />&nbsp;About Me&nbsp;<span />
+            {/* Status Ping */}
+            <div className="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] uppercase font-bold tracking-widest px-4 py-2 rounded-full mb-6">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+              Academic Path (2024–2028)
             </div>
-            <h2 className="about-h2">
-              Building from the<br />
-              ground up — <em>one line</em><br />
-              at a time.
-            </h2>
-            <p className="about-subtext">
-              I started my coding journey recently and I&apos;m fully focused on the
-              fundamentals. Each project, bug, and breakthrough is part of the process.
-            </p>
           </div>
 
-          {/* ── MAIN GRID ── */}
-          <div className="about-grid">
-
-            {/* LEFT — Glass bio card */}
-            <div className={`bio-card ${inView ? "visible" : ""}`}>
-              <p className="bio-card-label">My Story</p>
-              <h3>
-                Curious. Learning.<br />Building things.
-              </h3>
-              <p>
-                I&apos;m a beginner web developer exploring the world of front-end
-                development. Right now I&apos;m learning HTML to structure pages, CSS to
-                style them, and JavaScript to make them interactive. I&apos;ve recently
-                started experimenting with React and Next.js to understand how
-                modern web apps are built. Every small win keeps me motivated
-                to keep going.
-              </p>
-
-              <div className="bio-status">
-                <span className="status-ping" />
-                Currently learning &amp; building
-              </div>
-
-              {/* Code snippet */}
-              <div className="code-block">
-                <div className="code-topbar">
-                  <span className="c-dot" /><span className="c-dot" /><span className="c-dot" />
-                  <span>about.js</span>
+          {/* Stats Column */}
+          <div className="lg:col-span-5 grid grid-cols-1 gap-4 w-full">
+            {[
+              { label: "AI & ML Academic Run", value: "2028", note: "B.Tech AIML (2024-2028)" },
+              { label: "Completed Projects", value: "27+", note: "Inspected logic components" },
+              { label: "Diagnostics Completed", value: "10+", note: "Active client interactions" },
+            ].map((stat, i) => (
+              <motion.div
+                key={stat.label}
+                initial={{ opacity: 0, x: 30 }}
+                animate={isInView ? { opacity: 1, x: 0 } : {}}
+                transition={{ duration: 0.5, delay: i * 0.08 }}
+                className="glass-panel p-5 rounded-2xl border border-white/5 flex items-center justify-between shadow-md"
+              >
+                <div className="flex flex-col">
+                  <span className="text-[9px] font-bold tracking-[0.2em] text-text-m uppercase mb-1">
+                    {stat.label}
+                  </span>
+                  <span className="text-[10px] text-text-s">
+                    {stat.note}
+                  </span>
                 </div>
-                <div className="code-body">
-                  <code>
-                    <span className="code-line"><span className="c-keyword">const </span><span className="c-var">me</span><span className="c-brk"> = {"{"}</span></span>
-                    <span className="code-line">{"  "}<span className="c-var">name</span><span className="c-brk">: </span><span className="c-str">&quot;Adithya&quot;</span><span className="c-brk">,</span></span>
-                    <span className="code-line">{"  "}<span className="c-var">role</span><span className="c-brk">: </span><span className="c-str">&quot;Beginner Dev&quot;</span><span className="c-brk">,</span></span>
-                    <span className="code-line">{"  "}<span className="c-var">learning</span><span className="c-brk">: [</span><span className="c-str">&quot;HTML&quot;</span><span className="c-brk">, </span><span className="c-str">&quot;CSS&quot;</span><span className="c-brk">, </span><span className="c-str">&quot;JS&quot;</span><span className="c-brk">],</span></span>
-                    <span className="code-line">{"  "}<span className="c-var">exploring</span><span className="c-brk">: [</span><span className="c-str">&quot;React&quot;</span><span className="c-brk">, </span><span className="c-str">&quot;Next.js&quot;</span><span className="c-brk">],</span></span>
-                    <span className="code-line">{"  "}<span className="c-var">status</span><span className="c-brk">: </span><span className="c-str">&quot;open to opportunities&quot;</span></span>
-                    <span className="code-line"><span className="c-brk">{"}"}</span><span className="c-brk">;</span></span>
-                    <span className="code-line"> </span>
-                    <span className="code-line"><span className="c-comment">// Still writing the story...</span></span>
-                  </code>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT — Tech stack cards */}
-            <div className={`tech-right ${inView ? "visible" : ""}`}>
-              <p className="tech-right-label">My Tech Stack</p>
-              <div className="tech-cards-grid">
-                {TECH_CARDS.map((t) => {
-                  const pctMap = { "Comfortable": 70, "Learning": 50, "Exploring": 35, "Just started": 20, "Basics": 40 };
-                  const pct = pctMap[t.level] ?? 40;
-                  return (
-                    <div key={t.name} className={`tech-card ${inView ? "visible" : ""}`}>
-                      <span className="tc-icon">{t.icon}</span>
-                      <div className="tc-name">{t.name}</div>
-                      <div className="tc-level">{t.level}</div>
-                      <div className="tc-bar">
-                        <div
-                          className="tc-fill"
-                          style={{
-                            width: inView ? `${pct}%` : "0%",
-                            background: t.color
-                          }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-          </div>
-
-          {/* ── BOTTOM QUOTE ── */}
-          <div className={`about-quote-strip ${inView ? "visible" : ""}`}>
-            <div className="quote-line" />
-            <p className="quote-text">
-              &ldquo;The expert in anything was once a beginner.&rdquo;
-            </p>
+                <AnimatedCounter value={stat.value} />
+              </motion.div>
+            ))}
           </div>
 
         </div>
-      </section>
-    </>
+
+        {/* Staggered Animated Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {CORE_CARDS.map((card, index) => (
+            <InteractiveCard key={card.title} card={card} index={index} />
+          ))}
+        </div>
+
+      </div>
+    </section>
   );
 }

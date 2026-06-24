@@ -1,563 +1,306 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Menu, X, ArrowUpRight, Sun, Moon } from "lucide-react";
 
 const NAV_LINKS = [
-  { label: "Home",    href: "#hero" },
-  { label: "About",   href: "#about" },
-  { label: "Skills",  href: "#skills" },
-  { label: "Contact", href: "#contact" },
+  { label: "Home",     href: "#hero" },
+  { label: "About",    href: "#about" },
+  { label: "Skills",   href: "#skills" },
+  { label: "Projects", href: "#projects" },
+  { label: "Contact",  href: "#contact" },
 ];
 
 export default function Header() {
-  const [scrolled,     setScrolled]     = useState(false);
-  const [activeLink,   setActiveLink]   = useState("Home");
-  const [menuOpen,     setMenuOpen]     = useState(false);
-  const [mounted,      setMounted]      = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState("hero");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState("dark");
   const menuRef = useRef(null);
 
-  /* Mount animation */
+  // Monitor theme state
   useEffect(() => {
-    const t = setTimeout(() => setMounted(true), 50);
-    return () => clearTimeout(t);
+    const savedTheme = localStorage.getItem("theme") || "dark";
+    setTheme(savedTheme);
+    if (savedTheme === "light") {
+      document.documentElement.classList.remove("dark");
+      document.documentElement.classList.add("light");
+    } else {
+      document.documentElement.classList.remove("light");
+      document.documentElement.classList.add("dark");
+    }
   }, []);
 
-  /* Scroll-aware styles */
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 30);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const toggleTheme = () => {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    localStorage.setItem("theme", nextTheme);
+    if (nextTheme === "light") {
+      document.documentElement.classList.remove("dark");
+      document.documentElement.classList.add("light");
+    } else {
+      document.documentElement.classList.remove("light");
+      document.documentElement.classList.add("dark");
+    }
+  };
 
-  /* Close menu on outside click */
+  // Monitor scroll for resizing/blurring the capsule
   useEffect(() => {
-    const handler = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 40);
     };
-    if (menuOpen) document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [menuOpen]);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
-  /* Lock body scroll when mobile menu is open */
+  // Monitor intersection of sections to highlight active link
+  useEffect(() => {
+    const observerOptions = {
+      root: null,
+      rootMargin: "-20% 0px -60% 0px", // Focus center/top viewport
+      threshold: 0.1,
+    };
+
+    const handleIntersection = (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          setActiveSection(entry.target.id);
+        }
+      });
+    };
+
+    const observer = new IntersectionObserver(handleIntersection, observerOptions);
+
+    NAV_LINKS.forEach((link) => {
+      const id = link.href.substring(1);
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, []);
+
+  // Handle mobile scroll lock
   useEffect(() => {
     document.body.style.overflow = menuOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, [menuOpen]);
 
-  const handleNavClick = (label) => {
-    setActiveLink(label);
+  // Handle nav item click
+  const handleNavClick = (e, href) => {
+    e.preventDefault();
     setMenuOpen(false);
+    const targetId = href.substring(1);
+    const targetElement = document.getElementById(targetId);
+    if (targetElement) {
+      targetElement.scrollIntoView({ behavior: "smooth" });
+    }
   };
 
   return (
     <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;500;600&display=swap');
-
-        /* ── HEADER BASE ── */
-        .hdr {
-          position: fixed;
-          top: 0; left: 0; right: 0;
-          z-index: 1000;
-          padding: 0 60px;
-          height: 72px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          transition: background 0.4s ease, box-shadow 0.4s ease, height 0.3s ease;
-          opacity: 0;
-          transform: translateY(-16px);
-        }
-
-        .hdr.mounted {
-          opacity: 1;
-          transform: translateY(0);
-          transition: background 0.4s ease, box-shadow 0.4s ease,
-                      height 0.3s ease,
-                      opacity 0.6s ease, transform 0.6s ease;
-        }
-
-        .hdr.scrolled {
-          background: rgba(245, 244, 240, 0.88);
-          backdrop-filter: blur(18px) saturate(1.6);
-          -webkit-backdrop-filter: blur(18px) saturate(1.6);
-          box-shadow: 0 1px 0 rgba(0,0,0,0.07), 0 8px 32px rgba(0,0,0,0.06);
-          height: 62px;
-        }
-
-        /* ── LOGO ── */
-        .hdr-logo {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          text-decoration: none;
-          user-select: none;
-        }
-
-        .hdr-logo-mark {
-          width: 38px;
-          height: 38px;
-          background: #1a1a1a;
-          border-radius: 4px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: transform 0.3s ease, background 0.3s ease;
-        }
-        .hdr-logo:hover .hdr-logo-mark {
-          transform: rotate(8deg) scale(1.08);
-          background: #333;
-        }
-
-        .hdr-logo-letter {
-          font-family: 'Playfair Display', serif;
-          font-size: 20px;
-          font-weight: 700;
-          color: #f5f4f0;
-          line-height: 1;
-        }
-
-        .hdr-logo-name {
-          display: flex;
-          flex-direction: column;
-          line-height: 1.1;
-        }
-
-        .hdr-logo-full {
-          font-family: 'Playfair Display', serif;
-          font-size: 17px;
-          font-weight: 700;
-          color: #1a1a1a;
-          letter-spacing: -0.3px;
-        }
-
-        .hdr-logo-role {
-          font-family: 'Inter', sans-serif;
-          font-size: 10px;
-          font-weight: 500;
-          color: #999;
-          letter-spacing: 1.6px;
-          text-transform: uppercase;
-        }
-
-        /* ── DESKTOP NAV ── */
-        .hdr-nav {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          list-style: none;
-        }
-
-        .hdr-nav-item {
-          position: relative;
-        }
-
-        .hdr-nav-link {
-          font-family: 'Inter', sans-serif;
-          font-size: 13px;
-          font-weight: 500;
-          color: #555;
-          text-decoration: none;
-          padding: 6px 14px;
-          border-radius: 20px;
-          letter-spacing: 0.3px;
-          transition: color 0.25s ease, background 0.25s ease;
-          display: block;
-          position: relative;
-          overflow: hidden;
-        }
-
-        .hdr-nav-link::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: #1a1a1a;
-          border-radius: 20px;
-          transform: scaleX(0);
-          transform-origin: left;
-          transition: transform 0.3s ease;
-          z-index: -1;
-        }
-
-        .hdr-nav-link:hover {
-          color: #1a1a1a;
-        }
-
-        .hdr-nav-link:hover::before {
-          transform: scaleX(0);
-        }
-
-        .hdr-nav-link.active {
-          color: #f5f4f0;
-          background: #1a1a1a;
-        }
-
-        /* Animated underline for non-active hover */
-        .hdr-nav-link:not(.active)::after {
-          content: '';
-          position: absolute;
-          bottom: 2px;
-          left: 14px; right: 14px;
-          height: 1.5px;
-          background: #1a1a1a;
-          transform: scaleX(0);
-          transform-origin: left;
-          transition: transform 0.3s ease;
-        }
-        .hdr-nav-link:not(.active):hover::after {
-          transform: scaleX(1);
-        }
-        .hdr-nav-link:not(.active):hover {
-          color: #1a1a1a;
-        }
-
-        /* ── RIGHT SIDE ACTIONS ── */
-        .hdr-actions {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-
-        .hdr-resume-btn {
-          font-family: 'Inter', sans-serif;
-          font-size: 12px;
-          font-weight: 600;
-          letter-spacing: 1.4px;
-          text-transform: uppercase;
-          color: #1a1a1a;
-          text-decoration: none;
-          border: 1.5px solid #1a1a1a;
-          padding: 8px 20px;
-          border-radius: 2px;
-          transition: background 0.3s ease, color 0.3s ease, transform 0.2s ease;
-          white-space: nowrap;
-        }
-        .hdr-resume-btn:hover {
-          background: #1a1a1a;
-          color: #f5f4f0;
-          transform: translateY(-1px);
-        }
-
-        /* ── AVAILABILITY DOT ── */
-        .hdr-availability {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          font-family: 'Inter', sans-serif;
-          font-size: 11px;
-          font-weight: 500;
-          color: #666;
-          white-space: nowrap;
-        }
-
-        .avail-dot {
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          background: #22c55e;
-          box-shadow: 0 0 0 0 rgba(34,197,94,0.5);
-          animation: pulse-dot 2s ease-in-out infinite;
-          flex-shrink: 0;
-        }
-
-        @keyframes pulse-dot {
-          0%   { box-shadow: 0 0 0 0   rgba(34,197,94,0.5); }
-          60%  { box-shadow: 0 0 0 7px rgba(34,197,94,0); }
-          100% { box-shadow: 0 0 0 0   rgba(34,197,94,0); }
-        }
-
-        /* ── HAMBURGER ── */
-        .hdr-hamburger {
-          display: none;
-          flex-direction: column;
-          justify-content: center;
-          gap: 5px;
-          width: 38px;
-          height: 38px;
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 4px;
-          border-radius: 4px;
-          transition: background 0.2s;
-          position: relative;
-          z-index: 1001;
-        }
-        .hdr-hamburger:hover { background: rgba(0,0,0,0.06); }
-
-        .hdr-hamburger span {
-          display: block;
-          height: 1.8px;
-          background: #1a1a1a;
-          border-radius: 2px;
-          transition: transform 0.35s ease, opacity 0.3s ease, width 0.3s ease;
-        }
-        .hdr-hamburger span:nth-child(1) { width: 24px; }
-        .hdr-hamburger span:nth-child(2) { width: 18px; transition: transform 0.35s ease, opacity 0.3s ease, width 0.3s ease; }
-        .hdr-hamburger span:nth-child(3) { width: 24px; }
-
-        /* X state */
-        .hdr-hamburger.open span:nth-child(1) {
-          transform: translateY(6.8px) rotate(45deg);
-          width: 24px;
-        }
-        .hdr-hamburger.open span:nth-child(2) {
-          opacity: 0;
-          width: 0;
-        }
-        .hdr-hamburger.open span:nth-child(3) {
-          transform: translateY(-6.8px) rotate(-45deg);
-          width: 24px;
-        }
-
-        /* ── MOBILE MENU OVERLAY ── */
-        .hdr-mobile-overlay {
-          display: none;
-          position: fixed;
-          inset: 0;
-          background: rgba(0,0,0,0.25);
-          z-index: 999;
-          opacity: 0;
-          transition: opacity 0.3s ease;
-          pointer-events: none;
-        }
-        .hdr-mobile-overlay.open {
-          opacity: 1;
-          pointer-events: all;
-        }
-
-        .hdr-mobile-menu {
-          position: fixed;
-          top: 0; right: 0;
-          width: min(320px, 85vw);
-          height: 100vh;
-          background: #f5f4f0;
-          z-index: 1000;
-          padding: 90px 36px 40px;
-          display: flex;
-          flex-direction: column;
-          gap: 0;
-          transform: translateX(100%);
-          transition: transform 0.4s cubic-bezier(0.76, 0, 0.24, 1);
-          box-shadow: -12px 0 60px rgba(0,0,0,0.12);
-        }
-        .hdr-mobile-menu.open {
-          transform: translateX(0);
-        }
-
-        .hdr-mobile-nav-link {
-          font-family: 'Playfair Display', serif;
-          font-size: 28px;
-          font-weight: 700;
-          color: #1a1a1a;
-          text-decoration: none;
-          padding: 14px 0;
-          border-bottom: 1px solid #e8e4dc;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          transition: color 0.2s ease, padding-left 0.2s ease;
-          letter-spacing: -0.5px;
-        }
-        .hdr-mobile-nav-link:last-of-type { border-bottom: none; }
-        .hdr-mobile-nav-link:hover {
-          color: #555;
-          padding-left: 8px;
-        }
-        .hdr-mobile-nav-link.active { color: #888; }
-        .hdr-mobile-nav-link .arrow {
-          font-size: 18px;
-          opacity: 0;
-          transform: translateX(-6px);
-          transition: opacity 0.2s, transform 0.2s;
-        }
-        .hdr-mobile-nav-link:hover .arrow {
-          opacity: 1;
-          transform: translateX(0);
-        }
-
-        .hdr-mobile-bottom {
-          margin-top: auto;
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-        }
-
-        .hdr-mobile-resume {
-          font-family: 'Inter', sans-serif;
-          font-size: 12px;
-          font-weight: 600;
-          letter-spacing: 1.4px;
-          text-transform: uppercase;
-          color: #f5f4f0;
-          background: #1a1a1a;
-          text-decoration: none;
-          padding: 14px 24px;
-          border-radius: 2px;
-          text-align: center;
-          transition: background 0.3s;
-        }
-        .hdr-mobile-resume:hover { background: #333; }
-
-        .hdr-mobile-avail {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-family: 'Inter', sans-serif;
-          font-size: 12px;
-          color: #888;
-        }
-
-        /* ── PROGRESS BAR ── */
-        .hdr-progress {
-          position: fixed;
-          top: 0; left: 0;
-          height: 2px;
-          background: #1a1a1a;
-          z-index: 1001;
-          transition: width 0.1s linear;
-          transform-origin: left;
-        }
-
-        /* ── RESPONSIVE ── */
-        @media (max-width: 980px) {
-          .hdr { padding: 0 28px; }
-          .hdr-availability { display: none; }
-        }
-
-        @media (max-width: 768px) {
-          .hdr-nav       { display: none; }
-          .hdr-resume-btn { display: none; }
-          .hdr-hamburger  { display: flex; }
-          .hdr-mobile-overlay { display: block; }
-        }
-
-        @media (max-width: 480px) {
-          .hdr { padding: 0 20px; }
-          .hdr-logo-name { display: none; }
-        }
-      `}</style>
-
-      {/* ── Scroll progress bar ── */}
+      {/* Dynamic Scroll Progress Bar */}
       <ScrollProgress />
 
-      {/* ── HEADER ── */}
-      <header className={`hdr ${mounted ? "mounted" : ""} ${scrolled ? "scrolled" : ""}`} id="main-header">
-
-        {/* Logo */}
-        <a href="#hero" className="hdr-logo" id="header-logo" onClick={() => handleNavClick("Home")}>
-          <div className="hdr-logo-mark">
-            <span className="hdr-logo-letter">A</span>
-          </div>
-          <div className="hdr-logo-name">
-            <span className="hdr-logo-full">Adithya</span>
-            <span className="hdr-logo-role">Developer</span>
-          </div>
-        </a>
-
-        {/* Desktop nav */}
-        <nav aria-label="Primary navigation">
-          <ul className="hdr-nav">
-            {NAV_LINKS.map(({ label, href }) => (
-              <li key={label} className="hdr-nav-item">
-                <a
-                  href={href}
-                  id={`nav-${label.toLowerCase()}`}
-                  className={`hdr-nav-link ${activeLink === label ? "active" : ""}`}
-                  onClick={() => handleNavClick(label)}
-                >
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        {/* Right actions */}
-        <div className="hdr-actions">
-          <div className="hdr-availability">
-            <span className="avail-dot" />
-            Available for work
-          </div>
-          <a href="/resume.pdf" target="_blank" rel="noopener noreferrer" className="hdr-resume-btn" id="header-resume-btn">
-            Resume
-          </a>
-          {/* Hamburger */}
-          <button
-            className={`hdr-hamburger ${menuOpen ? "open" : ""}`}
-            onClick={() => setMenuOpen((p) => !p)}
-            aria-label="Toggle mobile menu"
-            aria-expanded={menuOpen}
-            id="hamburger-btn"
-          >
-            <span />
-            <span />
-            <span />
-          </button>
-        </div>
-      </header>
-
-      {/* ── Mobile overlay ── */}
-      <div
-        className={`hdr-mobile-overlay ${menuOpen ? "open" : ""}`}
-        onClick={() => setMenuOpen(false)}
-        aria-hidden="true"
-      />
-
-      {/* ── Mobile slide-in menu ── */}
-      <nav ref={menuRef} className={`hdr-mobile-menu ${menuOpen ? "open" : ""}`} aria-label="Mobile navigation">
-        {NAV_LINKS.map(({ label, href }) => (
+      <motion.header
+        initial={{ y: -60, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.6, delay: 0.2 }}
+        className="fixed top-0 left-0 right-0 z-[1000] px-4 md:px-8 pt-4 pointer-events-none"
+      >
+        {/* Navbar Capsule Container */}
+        <div
+          className={`
+            w-full max-w-5xl mx-auto pointer-events-auto rounded-full transition-all duration-500
+            ${
+              scrolled
+                ? "bg-black/40 border border-white/5 shadow-2xl backdrop-blur-xl py-2 px-6"
+                : "bg-transparent border border-transparent py-4 px-6"
+            }
+            flex items-center justify-between
+          `}
+        >
+          {/* Logo Mark */}
           <a
-            key={label}
-            href={href}
-            id={`mobile-nav-${label.toLowerCase()}`}
-            className={`hdr-mobile-nav-link ${activeLink === label ? "active" : ""}`}
-            onClick={() => handleNavClick(label)}
+            href="#hero"
+            onClick={(e) => handleNavClick(e, "#hero")}
+            className="flex items-center gap-3 select-none group"
           >
-            {label}
-            <span className="arrow">→</span>
+            <div className="w-9 h-9 bg-white/10 rounded-full border border-white/10 flex items-center justify-center transition-all duration-300 group-hover:rotate-12 group-hover:scale-105 group-hover:bg-gradient-to-tr group-hover:from-violet-600 group-hover:to-cyan-500">
+              <span className="font-serif font-black text-sm tracking-tight text-white">A</span>
+            </div>
+            <div className="flex flex-col line-height-1">
+              <span className="font-serif font-extrabold text-sm tracking-wide text-white">Adithya</span>
+              <span className="text-[8px] tracking-[0.2em] font-medium text-gray-500 uppercase">Developer</span>
+            </div>
           </a>
-        ))}
 
-        <div className="hdr-mobile-bottom">
-          <a href="/resume.pdf" target="_blank" rel="noopener noreferrer" className="hdr-mobile-resume" id="mobile-resume-btn">
-            Download Resume
-          </a>
-          <div className="hdr-mobile-avail">
-            <span className="avail-dot" />
-            Available for freelance &amp; full-time
+          {/* Desktop Links */}
+          <nav aria-label="Desktop navigation" className="hidden md:block">
+            <ul className="flex items-center gap-1.5 list-none">
+              {NAV_LINKS.map(({ label, href }) => {
+                const isLinkActive = activeSection === href.substring(1);
+                return (
+                  <li key={label} className="relative">
+                    <a
+                      href={href}
+                      onClick={(e) => handleNavClick(e, href)}
+                      className={`
+                        text-xs font-semibold tracking-wider uppercase px-4 py-2 rounded-full transition-all duration-300 relative block
+                        ${isLinkActive ? "text-white" : "text-gray-400 hover:text-white"}
+                      `}
+                    >
+                      {label}
+                      {isLinkActive && (
+                        <motion.div
+                          layoutId="activeHeaderTab"
+                          className="absolute inset-0 bg-white/10 border border-white/10 rounded-full -z-10 shadow-inner"
+                          transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                        />
+                      )}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {/* Actions Column */}
+          <div className="flex items-center gap-4">
+            {/* Availability status badge */}
+            <div className="hidden lg:flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-semibold uppercase text-[9px] tracking-widest px-3 py-1.5 rounded-full">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Available
+            </div>
+
+            {/* Resume button */}
+            <a
+              href="/resume.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center gap-1.5 bg-white text-black hover:bg-transparent hover:text-white border border-white font-bold uppercase text-[10px] tracking-widest px-5 py-2 rounded-full transition-all duration-300 shadow-md shadow-white/5 active:scale-95"
+            >
+              Resume
+              <ArrowUpRight size={10} />
+            </a>
+
+            {/* Theme Toggle Button */}
+            <button
+              onClick={toggleTheme}
+              className="w-9 h-9 flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-full transition-all duration-300 active:scale-90 cursor-pointer"
+              aria-label="Toggle Theme"
+            >
+              {theme === "dark" ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-violet-500" />}
+            </button>
+
+            {/* Mobile Hamburg menu button */}
+            <button
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="md:hidden w-9 h-9 flex items-center justify-center bg-white/5 border border-white/10 text-white rounded-full transition-all duration-300 active:scale-90"
+              aria-label="Toggle mobile menu"
+            >
+              {menuOpen ? <X size={16} /> : <Menu size={16} />}
+            </button>
           </div>
         </div>
-      </nav>
+      </motion.header>
+
+      {/* Mobile Slide-over Overlay */}
+      <AnimatePresence>
+        {menuOpen && (
+          <>
+            {/* Backdrop filter overlay */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMenuOpen(false)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-md z-[998]"
+            />
+
+            {/* Drawer Navigation */}
+            <motion.nav
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              className="fixed top-0 right-0 h-full w-[280px] bg-[#0c0c0c] border-l border-white/5 z-[999] p-8 flex flex-col justify-between"
+            >
+              <div className="flex flex-col gap-8 mt-16">
+                <p className="text-[10px] tracking-[0.2em] font-semibold text-gray-500 uppercase border-b border-white/5 pb-2">
+                  Navigation
+                </p>
+                <div className="flex flex-col gap-4">
+                  {NAV_LINKS.map(({ label, href }) => {
+                    const isLinkActive = activeSection === href.substring(1);
+                    return (
+                      <a
+                        key={label}
+                        href={href}
+                        onClick={(e) => handleNavClick(e, href)}
+                        className={`
+                          font-serif text-2xl font-bold tracking-tight py-1 flex items-center justify-between transition-colors
+                          ${isLinkActive ? "text-cyan-400" : "text-white hover:text-cyan-400"}
+                        `}
+                      >
+                        {label}
+                        <span className="text-xs text-gray-600">→</span>
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Dynamic bottom options inside mobile drawer */}
+              <div className="flex flex-col gap-4">
+                <a
+                  href="/resume.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-violet-600 to-cyan-500 text-white font-bold uppercase text-[10px] tracking-widest py-3 rounded-full shadow-lg shadow-violet-500/10 active:scale-95 transition-all"
+                >
+                  Resume
+                  <ArrowUpRight size={10} />
+                </a>
+                <div className="flex items-center justify-center gap-2 text-gray-500 text-[10px] tracking-wider font-mono">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Available for contracts
+                </div>
+              </div>
+            </motion.nav>
+          </>
+        )}
+      </AnimatePresence>
     </>
   );
 }
 
-/* ── Scroll progress mini-component ── */
+/* Scroll progress indicator capsule built on top of navbar */
 function ScrollProgress() {
   const [width, setWidth] = useState(0);
 
   useEffect(() => {
-    const onScroll = () => {
-      const el  = document.documentElement;
-      const pct = (el.scrollTop / (el.scrollHeight - el.clientHeight)) * 100;
-      setWidth(isNaN(pct) ? 0 : pct);
+    const handleScroll = () => {
+      const el = document.documentElement;
+      const totalScroll = el.scrollHeight - el.clientHeight;
+      const currentScroll = el.scrollTop;
+      const percentage = totalScroll > 0 ? (currentScroll / totalScroll) * 100 : 0;
+      setWidth(percentage);
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   return (
-    <div
-      className="hdr-progress"
-      style={{ width: `${width}%` }}
-      role="progressbar"
-      aria-valuenow={Math.round(width)}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-label="Page scroll progress"
-    />
+    <div className="fixed top-0 left-0 w-full h-[2px] bg-white/5 z-[1001]" role="progressbar">
+      <motion.div
+        className="h-full bg-gradient-to-r from-violet-600 via-cyan-400 to-emerald-400"
+        style={{ width: `${width}%` }}
+      />
+    </div>
   );
 }
